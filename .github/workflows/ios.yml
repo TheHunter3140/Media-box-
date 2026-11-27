@@ -1,0 +1,44 @@
+name: iOS build
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate native platform projects
+        run: ./scripts/bootstrap_platforms.sh
+      - name: Resolve dependencies
+        run: flutter pub get
+      - name: Static analysis
+        run: flutter analyze
+      - name: Unit tests
+        run: flutter test
+      - name: Build unsigned iOS package
+        run: flutter build ipa --release --no-codesign
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SONORA-iOS-unsigned-IPA
+          path: build/ios/ipa/*.ipa
+          if-no-files-found: warn
+      - name: Upload iOS archive when IPA is not emitted
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SONORA-iOS-build-output
+          path: build/ios/archive/Runner.xcarchive
+          if-no-files-found: ignore
