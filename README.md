@@ -1,35 +1,67 @@
-# MediaBox 0.2.0 (développement)
+# SONORA
 
-Lecteur multimédia iOS natif (Swift / SwiftUI), pensé pour iPhone XR (A12) : léger, économe, sans dépendance externe.
-Minimum iOS 16 (référence : iOS 18.7.9). Bundle ID : `com.local.mediabox`.
+Lecteur musical multiplateforme Flutter, pensé pour une bibliothèque locale avec des fonctions connectées facultatives.
 
-## Compiler (comme Pal : GitHub Actions + XcodeGen, sans Mac)
-1. Envoie tout le contenu de ce dossier à la racine d'un dépôt GitHub (le workflow est dans `.github/workflows/build.yml`).
-2. Onglet Actions → « Build MediaBox (IPA non signé) » → Run workflow.
-3. Télécharge l'artefact `MediaBox-unsigned-ipa`, puis signe l'IPA avec ta méthode habituelle (voir ton flux de sideloading).
-4. Le job `tests` (simulateur) est facultatif : il n'empêche pas la livraison de l'IPA.
+## État du projet
 
-## Services (0.2.0)
-Onglet **Explorer** : YouTube, SoundCloud, Spotify, Vimeo, Dailymotion, TikTok, Twitch.
-- Lecture : via le site officiel dans le navigateur intégré, ou ouverture dans l'app officielle (appui long).
-- Téléchargement : uniquement quand la plateforme l'autorise officiellement. SoundCloud (titres téléchargeables) et Vimeo (vidéos dont le propriétaire l'autorise) passent par leur API avec ton jeton personnel (Réglages > Services). YouTube, Spotify, TikTok, Twitch et Dailymotion : pas de téléchargement (protections / conditions d'utilisation) ; MediaBox l'explique au lieu de contourner.
-- Les appels API SoundCloud/Vimeo n'ont jamais été testés avec un vrai compte.
+Cette première base contient une interface Flutter, une bibliothèque locale persistante, l'import de fichiers audio, la lecture via `just_audio`, une session multimédia `audio_service`, les contrôles de lecture système et une base de réglages. Elle constitue une base de développement et doit encore être complétée et validée sur appareils physiques.
 
-## Design Liquid Glass
-Fond dégradé + halos (sombre lumineux / clair élégant / système, réglable), dock flottant en verre (mini-lecteur + onglets).
-Sur iOS 26 avec un build Xcode 26 : vrai Liquid Glass ; sinon (iOS 18 sur ton XR) matériau translucide. Le flou n'est utilisé que sur 2 éléments ; les cartes sont en verre à plat (sans flou). EcoCore coupe le flou en mode économique/thermique.
+**Fonctions à terminer avant une version de production :**
+- égaliseur réellement connecté aux effets audio natifs (l'écran actuel est une interface de réglage, pas encore un DSP actif) ;
+- lecture des paroles LRC et synchronisation ;
+- widgets d'accueil natifs WidgetKit / Android AppWidget ;
+- intégration de services de streaming avec API et licences autorisées ;
+- persistance sécurisée des accès aux fichiers iOS et métadonnées/pochettes ;
+- tests sur appareils réels, gestion complète des erreurs et accessibilité.
 
-## Dossiers
-Au premier lancement, MediaBox crée `Sur mon iPhone > MediaBox` (Fichiers) avec `Musique`, `Vidéos`, `Téléchargements` : tout fichier déposé est indexé automatiquement.
-Les fichiers ou dossiers choisis ailleurs (iCloud Drive, etc.) sont lus **en place** via des signets de sécurité, sans copie.
+Le Bluetooth et les sorties audio sont sélectionnés par le système iOS/Android ; SONORA utilise la session audio et les commandes multimédias du système plutôt que de contourner son gestionnaire de périphériques.
 
-## Architecture
-Voir `MediaBox/` : App, Core (EcoCore, MemoryManager, ThermalMonitor, ResourceMonitor, PerformanceLogger), Playback, Library, Downloads, Browser, Storage, UI, et `Tests/`.
-Stockage : JSON atomique dans Application Support (choix justifié : zéro dépendance, 1 000 fichiers ≈ 0,5 Mo ; SwiftData exigerait iOS 17).
+## Prérequis
 
-## Limites connues (iOS / périmètre)
-- YouTube : aucun téléchargement ni extraction de flux (conditions d'utilisation). Les pages s'ouvrent dans le navigateur.
-- Formats : ce que décodent AVFoundation/AVPlayer (MP3, AAC, M4A, WAV, ALAC, FLAC, MP4, MOV…). MKV/AVI/OGG/OPUS non pris en charge.
-- Sous-titres : pistes intégrées uniquement (pas de .srt externe).
-- Le « fondu » est un fondu sortant puis entrant (pas de chevauchement de deux pistes).
-- Aucune valeur de mémoire/CPU/autonomie n'est annoncée ici : elles doivent être mesurées sur iPhone XR (voir `docs/BENCHMARK.md`).
+- Flutter stable (Dart 3.4 ou supérieur)
+- Android Studio / Android SDK pour Android
+- macOS + Xcode pour compiler iOS
+- Java 17 pour Android Gradle
+
+## Préparer les projets natifs
+
+Les dossiers Android et iOS sont générés à partir du modèle officiel Flutter afin d'éviter de maintenir des fichiers natifs obsolètes dans cette archive :
+
+```bash
+./scripts/bootstrap_platforms.sh
+flutter pub get
+```
+
+## Lancer
+
+```bash
+flutter run
+```
+
+## Construire Android
+
+```bash
+flutter build apk --release
+```
+
+APK : `build/app/outputs/flutter-apk/app-release.apk`
+
+## Construire iOS
+
+Sur macOS avec Xcode :
+
+```bash
+flutter build ipa --release --no-codesign
+```
+
+Ce build est non signé et ne peut pas être installé directement sur un iPhone. Pour distribuer une IPA installable, configurez la signature Apple (certificat, profil de provisioning et équipe de développement) dans Xcode ou dans un workflow CI sécurisé. Ne stockez jamais les certificats ou mots de passe dans le dépôt.
+
+## GitHub Actions
+
+Les workflows `.github/workflows/android.yml`, `ios.yml` et `quality.yml` génèrent les plateformes natives, récupèrent les dépendances, exécutent l'analyse et les tests, puis construisent les artefacts. Les builds Android et iOS tournent sur des runners différents ; iOS requiert macOS.
+
+Les tags `v*` publient l'APK dans une GitHub Release. L'IPA de CI est non signée ; une signature Apple reste nécessaire pour une distribution publique ou une installation directe.
+
+## Formats audio
+
+L'import utilise le sélecteur de fichiers du système et le moteur audio décode les formats pris en charge par la plateforme et ses codecs. La prise en charge exacte dépend de l'OS et du fichier.
